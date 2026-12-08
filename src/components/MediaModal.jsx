@@ -467,8 +467,12 @@ export default function MediaModal({ item, onClose, onCorrect }) {
                   {item.tmdbRating && (
                     <span className="text-yellow-400 text-sm font-medium">★ {item.tmdbRating} TMDB</span>
                   )}
-                  {rating && (
+                  {(rating || imdbId) && (
                     imdbId ? (
+                      // Always link out once we know the IMDb ID, even with no
+                      // rating yet — OMDB's data can lag the real IMDb page
+                      // (e.g. a show with tens of thousands of votes there
+                      // still showing N/A here), so the link is how to check.
                       <a
                         href={`https://www.imdb.com/title/${imdbId}/`}
                         target="_blank"
@@ -476,7 +480,7 @@ export default function MediaModal({ item, onClose, onCorrect }) {
                         className="text-purple-300 text-sm hover:text-purple-200 hover:underline transition-colors"
                         onClick={e => e.stopPropagation()}
                       >
-                        IMDB: {rating}
+                        IMDB: {rating || 'N/A'}
                       </a>
                     ) : (
                       <span className="text-purple-300 text-sm">IMDB: {rating}</span>
