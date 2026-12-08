@@ -64,18 +64,28 @@ export function useMediaData() {
 
     async function load() {
       try {
-        const [rawMovies, rawSeries, rawWatched, , , imdbRatings] = await Promise.all([
+        const [rawMovies, rawSeries, rawWatched, rawAbandoned, , , imdbRatings] = await Promise.all([
           fetchSheetData(SHEET_NAMES.movies),
           fetchSheetData(SHEET_NAMES.series),
           fetchWatchedData(),
+          fetchSheetData(SHEET_NAMES.abandoned),
           loadOverrides(),    // load overrides before TMDB enrichment
           loadMediaCache(),   // load TMDB cache from RTDB to avoid redundant API calls
           loadImdbRatings(),  // personal ratings, synced separately into RTDB
         ]);
         if (!active) return;
 
+        // Shows we started and decided not to continue — cross-referenced
+        // against the List tab so a re-recommended show gets flagged instead
+        // of silently resurfacing.
+        const abandonedTitles = new Set(rawAbandoned.map(a => a.title.trim().toLowerCase()));
+
         const moviesWithType = rawMovies.map(m => ({ ...m, mediaType: 'movie' }));
-        const seriesWithType = rawSeries.map(s => ({ ...s, mediaType: 'tv' }));
+        const seriesWithType = rawSeries.map(s => ({
+          ...s,
+          mediaType: 'tv',
+          abandoned: abandonedTitles.has(s.title.trim().toLowerCase()),
+        }));
         setMovies(moviesWithType);
         setSeries(seriesWithType);
         setWatched(rawWatched);

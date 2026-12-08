@@ -115,8 +115,22 @@ export default function MediaCard({ item, onClick }) {
         </div>
       )}
 
-      {/* Quality drop overlay */}
-      {qualityDrop && (
+      {/* Abandoned (Started but not continuing) overlay — takes priority over
+          the quality-drop overlay since it's a stronger "don't watch" signal */}
+      {item.abandoned ? (
+        <>
+          <div className="absolute inset-0 bg-black/75 pointer-events-none z-[5] grayscale" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-[5] gap-1 px-3 text-center">
+            <svg className="w-14 h-14 text-red-500 drop-shadow-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M8 8l8 8" />
+            </svg>
+            <span className="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full border border-red-400/50">
+              Started, not continuing
+            </span>
+          </div>
+        </>
+      ) : qualityDrop && (
         <>
           <div className="absolute inset-0 bg-red-950/60 pointer-events-none z-[5]" />
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-[5] gap-1">
