@@ -138,7 +138,7 @@ export default function App() {
       )}
 
       {activeTab === 'best' ? (
-        <BestShowsTable movies={movies} series={series} watched={watched} />
+        <BestShowsTable />
       ) : (
         <MediaGrid
           items={displayed}

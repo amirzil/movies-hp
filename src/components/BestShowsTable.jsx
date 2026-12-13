@@ -1,12 +1,6 @@
-import { useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { BEST_SHOWS } from '../data/bestShows.js';
-
-// A couple of entries in the list disambiguate the show with a trailing
-// "(2004)"/"(1990)" that won't appear in the sheets — strip it for matching
-// only, the display title keeps it.
-function normalizeTitle(t) {
-  return t.trim().toLowerCase().replace(/\s*\([^)]*\)\s*$/, '').trim();
-}
+import { loadImdbRatings } from '../utils/tmdb.js';
 
 const COLUMNS = [
   { key: 'imdb',         label: 'IMDb' },
@@ -43,18 +37,17 @@ function ScoreCell({ value, range }) {
   );
 }
 
-export default function BestShowsTable({ movies, series, watched }) {
-  // My personal rating comes from whichever of the three sheet-driven lists
-  // already resolved this title to an IMDb id and synced a rating for it —
-  // not a fresh lookup, since this page's list is independent of the sheets.
-  const myRatingByTitle = useMemo(() => {
-    const map = new Map();
-    for (const item of [...movies, ...series, ...watched]) {
-      if (item.myRating == null) continue;
-      map.set(normalizeTitle(item.title), item.myRating);
-    }
-    return map;
-  }, [movies, series, watched]);
+export default function BestShowsTable() {
+  // Each show carries its own verified IMDb id, so "my rating" is looked up
+  // directly from the synced IMDb-ratings data — not from the Movies/Series/
+  // Watched sheets, which most of these classics were never logged into.
+  const [imdbRatings, setImdbRatings] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    loadImdbRatings().then(ratings => { if (active) setImdbRatings(ratings || {}); });
+    return () => { active = false; };
+  }, []);
 
   return (
     <div className="max-w-screen-2xl mx-auto px-6 py-6 overflow-x-auto">
@@ -72,12 +65,19 @@ export default function BestShowsTable({ movies, series, watched }) {
         </thead>
         <tbody>
           {BEST_SHOWS.map(show => {
-            const myRating = myRatingByTitle.get(normalizeTitle(show.title));
+            const myRating = imdbRatings?.[show.imdbId]?.value;
             return (
               <tr key={`${show.rank}-${show.title}`} className="border-b border-white/5 hover:bg-white/5 transition-colors">
                 <td className="px-3 py-2.5 text-center text-gray-400 font-medium">{show.rank}</td>
                 <td className="px-3 py-2.5">
-                  <div className="text-white font-medium">{show.title}</div>
+                  <a
+                    href={`https://www.imdb.com/title/${show.imdbId}/`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-white font-medium hover:text-purple-300 hover:underline transition-colors"
+                  >
+                    {show.title}
+                  </a>
                   <div className="text-gray-500 text-xs">{show.network} · {show.year}</div>
                 </td>
                 <ScoreCell value={show.overall} range={OVERALL_RANGE} />
@@ -87,6 +87,8 @@ export default function BestShowsTable({ movies, series, watched }) {
                 <td className="px-3 py-2.5 text-center whitespace-nowrap">
                   {myRating != null ? (
                     <span className="text-purple-400 text-sm font-semibold">★ {myRating}</span>
+                  ) : imdbRatings == null ? (
+                    <span className="text-gray-700 text-sm">…</span>
                   ) : (
                     <span className="text-gray-600 text-sm">Haven't watched</span>
                   )}
