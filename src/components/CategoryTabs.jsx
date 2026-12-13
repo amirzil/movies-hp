@@ -1,8 +1,9 @@
-export default function CategoryTabs({ activeTab, onTabChange, movieCount, seriesCount, watchedCount }) {
+export default function CategoryTabs({ activeTab, onTabChange, movieCount, seriesCount, watchedCount, bestCount }) {
   const tabs = [
     { id: 'movies', label: 'Movies', count: movieCount },
     { id: 'series', label: 'Series', count: seriesCount },
     { id: 'watched', label: 'Watched', count: watchedCount },
+    { id: 'best', label: 'Best Ever', count: bestCount },
   ];
 
   return (

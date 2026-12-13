@@ -4,7 +4,9 @@ import CategoryTabs from './components/CategoryTabs.jsx';
 import FilterBar from './components/FilterBar.jsx';
 import MediaGrid from './components/MediaGrid.jsx';
 import MediaModal from './components/MediaModal.jsx';
+import BestShowsTable from './components/BestShowsTable.jsx';
 import { useMediaData } from './hooks/useMediaData.js';
+import { BEST_SHOWS } from './data/bestShows.js';
 
 function titleCase(s) {
   return s.replace(/\S+/g, w => w[0].toUpperCase() + w.slice(1).toLowerCase());
@@ -47,7 +49,7 @@ export default function App() {
   const [posterSize, setPosterSize] = useState('md');
   const { movies, series, watched, loading, error, overrideItem, imdbSyncStatus } = useMediaData();
 
-  const items = activeTab === 'movies' ? movies : activeTab === 'series' ? series : watched;
+  const items = activeTab === 'movies' ? movies : activeTab === 'series' ? series : activeTab === 'watched' ? watched : [];
 
   const filtered = useMemo(() => applyFilters(items, filters), [items, filters]);
   const displayed = useMemo(() => applySort(filtered, sort), [filtered, sort]);
@@ -117,9 +119,10 @@ export default function App() {
         movieCount={movies.length}
         seriesCount={series.length}
         watchedCount={watched.length}
+        bestCount={BEST_SHOWS.length}
       />
 
-      {!loading && (
+      {!loading && activeTab !== 'best' && (
         <FilterBar
           genres={genres}
           statuses={statuses}
@@ -134,12 +137,16 @@ export default function App() {
         />
       )}
 
-      <MediaGrid
-        items={displayed}
-        loading={loading}
-        onItemClick={setSelectedItem}
-        posterSize={posterSize}
-      />
+      {activeTab === 'best' ? (
+        <BestShowsTable movies={movies} series={series} watched={watched} />
+      ) : (
+        <MediaGrid
+          items={displayed}
+          loading={loading}
+          onItemClick={setSelectedItem}
+          posterSize={posterSize}
+        />
+      )}
 
       {selectedItem && (
         <MediaModal
