@@ -1,6 +1,16 @@
 import { useState, useEffect } from 'react';
 import { BEST_SHOWS } from '../data/bestShows.js';
-import { loadImdbRatings } from '../utils/tmdb.js';
+import { loadImdbRatings, fetchShowMeta } from '../utils/tmdb.js';
+import { TMDB_IMAGE_BASE } from '../config.js';
+
+const META_BATCH_SIZE = 8;
+
+function formatYears(meta, fallbackYear) {
+  if (!meta?.firstYear) return fallbackYear;
+  if (meta.inProduction) return `${meta.firstYear}–`;
+  if (!meta.lastYear || meta.lastYear === meta.firstYear) return meta.firstYear;
+  return `${meta.firstYear}–${meta.lastYear}`;
+}
 
 // Same Simple Icons CDN FilterBar already uses for streaming-service logos.
 const IMDB_ICON = 'https://cdn.simpleicons.org/imdb/F5C518';
@@ -56,10 +66,31 @@ export default function BestShowsTable() {
   // Watched sheets, which most of these classics were never logged into.
   const [imdbRatings, setImdbRatings] = useState(null);
   const [onlyNotWatched, setOnlyNotWatched] = useState(false);
+  // Years aired / seasons / episodes / Israel streaming — keyed by tmdbId,
+  // filled in progressively so the table renders immediately and each row
+  // fills in as its batch resolves, rather than blocking on all 52 at once.
+  const [showMeta, setShowMeta] = useState({});
 
   useEffect(() => {
     let active = true;
     loadImdbRatings().then(ratings => { if (active) setImdbRatings(ratings || {}); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      for (let i = 0; i < BEST_SHOWS.length; i += META_BATCH_SIZE) {
+        const batch = BEST_SHOWS.slice(i, i + META_BATCH_SIZE);
+        const metas = await Promise.all(batch.map(s => fetchShowMeta(s.tmdbId)));
+        if (!active) return;
+        setShowMeta(prev => {
+          const next = { ...prev };
+          batch.forEach((s, j) => { next[s.tmdbId] = metas[j]; });
+          return next;
+        });
+      }
+    })();
     return () => { active = false; };
   }, []);
 
@@ -93,6 +124,8 @@ export default function BestShowsTable() {
           <tr className="text-gray-400 text-xs uppercase tracking-wider border-b border-white/10">
             <th className="px-3 py-2 text-center">#</th>
             <th className="px-3 py-2">Show</th>
+            <th className="px-3 py-2 text-center">Seasons</th>
+            <th className="px-3 py-2 text-center">Episodes</th>
             <th className="px-3 py-2 text-center">Overall</th>
             {COLUMNS.map(c => (
               <th key={c.key} className="px-3 py-2 text-center whitespace-nowrap">
@@ -103,11 +136,13 @@ export default function BestShowsTable() {
               </th>
             ))}
             <th className="px-3 py-2 text-center">My Rating</th>
+            <th className="px-3 py-2 text-center">Streaming (IL)</th>
           </tr>
         </thead>
         <tbody>
           {visibleShows.map(show => {
             const myRating = imdbRatings?.[show.imdbId]?.value;
+            const meta = showMeta[show.tmdbId];
             return (
               <tr key={`${show.rank}-${show.title}`} className="border-b border-white/5 hover:bg-white/5 transition-colors">
                 <td className="px-3 py-2.5 text-center text-gray-400 font-medium">{show.rank}</td>
@@ -120,7 +155,13 @@ export default function BestShowsTable() {
                   >
                     {show.title}
                   </a>
-                  <div className="text-gray-500 text-xs">{show.network} · {show.year}</div>
+                  <div className="text-gray-500 text-xs">{show.network} · {formatYears(meta, show.year)}</div>
+                </td>
+                <td className="px-3 py-2.5 text-center text-gray-300 text-sm whitespace-nowrap">
+                  {meta ? (meta.seasons ?? '—') : '…'}
+                </td>
+                <td className="px-3 py-2.5 text-center text-gray-300 text-sm whitespace-nowrap">
+                  {meta ? (meta.episodes ?? '—') : '…'}
                 </td>
                 <ScoreCell value={show.overall} range={OVERALL_RANGE} />
                 {COLUMNS.map(c => (
@@ -133,6 +174,25 @@ export default function BestShowsTable() {
                     <span className="text-gray-700 text-sm">…</span>
                   ) : (
                     <span className="text-gray-600 text-sm">Haven't watched</span>
+                  )}
+                </td>
+                <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                  {!meta ? (
+                    <span className="text-gray-700 text-sm">…</span>
+                  ) : meta.israelProviders.length ? (
+                    <div className="flex items-center justify-center gap-1">
+                      {meta.israelProviders.map(p => (
+                        <img
+                          key={p.name}
+                          src={`${TMDB_IMAGE_BASE}${p.logo}`}
+                          alt={p.name}
+                          title={p.name}
+                          className="w-6 h-6 rounded-md"
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-gray-600 text-xs">Not streaming</span>
                   )}
                 </td>
               </tr>

@@ -386,6 +386,43 @@ export async function getCurrentSeasonInfo(tmdbId) {
   } catch { return null; }
 }
 
+// ─── Show metadata: years aired, seasons/episodes, Israel streaming ─────────
+
+// Years aired, season/episode counts and where (if anywhere) a show
+// currently streams in Israel — all of which can change for a still-running
+// or newly-licensed show, so this is fetched live (cached briefly) rather
+// than hardcoded alongside the rest of a show's static data.
+export async function fetchShowMeta(tmdbId) {
+  if (!TMDB_API_KEY || !tmdbId) return null;
+
+  const key = `tmdb:showmeta:${tmdbId}`;
+  const cached = fromCache(key);
+  if (cached !== undefined) return cached;
+
+  try {
+    const [showRes, providersRes] = await Promise.all([
+      fetch(`${BASE}/tv/${tmdbId}?api_key=${TMDB_API_KEY}`),
+      fetch(`${BASE}/tv/${tmdbId}/watch/providers?api_key=${TMDB_API_KEY}`),
+    ]);
+    if (!showRes.ok) return null;
+    const show = await showRes.json();
+    const providers = providersRes.ok ? await providersRes.json() : {};
+    const il = providers.results?.IL;
+
+    const data = {
+      firstYear:    (show.first_air_date || '').slice(0, 4) || null,
+      lastYear:     (show.last_air_date  || '').slice(0, 4) || null,
+      inProduction: !!show.in_production,
+      seasons:      show.number_of_seasons ?? null,
+      episodes:     show.number_of_episodes ?? null,
+      // "flatrate" = included with a subscription — buy/rent aren't "streaming"
+      israelProviders: (il?.flatrate || []).map(p => ({ name: p.provider_name, logo: p.logo_path })),
+    };
+    toCache(key, data);
+    return data;
+  } catch { return null; }
+}
+
 // ─── Trailer ──────────────────────────────────────────────────────────────────
 
 export async function fetchTrailer(tmdbId, mediaType) {
