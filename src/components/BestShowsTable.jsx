@@ -2,13 +2,26 @@ import { useState, useEffect } from 'react';
 import { BEST_SHOWS } from '../data/bestShows.js';
 import { loadImdbRatings } from '../utils/tmdb.js';
 
+// Same Simple Icons CDN FilterBar already uses for streaming-service logos.
+const IMDB_ICON = 'https://cdn.simpleicons.org/imdb/F5C518';
+const RT_ICON    = 'https://cdn.simpleicons.org/rottentomatoes/FA320A';
+const MC_ICON    = 'https://cdn.simpleicons.org/metacritic/ffffff';
+
 const COLUMNS = [
-  { key: 'imdb',         label: 'IMDb' },
-  { key: 'tomatometer',  label: 'Tomatometer' },
-  { key: 'popcornmeter', label: 'Popcornmeter' },
-  { key: 'mcCritics',    label: 'MC Critics' },
-  { key: 'mcUsers',      label: 'MC Users' },
+  { key: 'imdb',         label: 'IMDb',         icon: IMDB_ICON },
+  // Tomatometer (critics) and Popcornmeter (audience) are both Rotten
+  // Tomatoes scores — RT itself tells them apart with the tomato vs. the
+  // popcorn bucket, so that's reused here instead of one logo for both.
+  { key: 'tomatometer',  label: 'Tomatometer',  icon: RT_ICON },
+  { key: 'popcornmeter', label: 'Popcornmeter', emoji: '🍿' },
+  { key: 'mcCritics',    label: 'MC Critics',   icon: MC_ICON },
+  { key: 'mcUsers',      label: 'MC Users',     icon: MC_ICON },
 ];
+
+function ColumnIcon({ icon, emoji, alt }) {
+  if (emoji) return <span className="text-sm leading-none">{emoji}</span>;
+  return <img src={icon} alt={alt} className="w-4 h-4 object-contain" />;
+}
 
 function columnRange(key) {
   const values = BEST_SHOWS.map(s => s[key]);
@@ -42,6 +55,7 @@ export default function BestShowsTable() {
   // directly from the synced IMDb-ratings data — not from the Movies/Series/
   // Watched sheets, which most of these classics were never logged into.
   const [imdbRatings, setImdbRatings] = useState(null);
+  const [onlyNotWatched, setOnlyNotWatched] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -49,8 +63,31 @@ export default function BestShowsTable() {
     return () => { active = false; };
   }, []);
 
+  // Filtering requires knowing what's watched — until ratings load, ignore
+  // the toggle rather than hide everything.
+  const visibleShows = (onlyNotWatched && imdbRatings)
+    ? BEST_SHOWS.filter(s => imdbRatings[s.imdbId]?.value == null)
+    : BEST_SHOWS;
+
   return (
-    <div className="max-w-screen-2xl mx-auto px-6 py-6 overflow-x-auto">
+    <div className="max-w-screen-2xl mx-auto px-6 py-6">
+      <div className="flex items-center gap-3 mb-4">
+        <button
+          onClick={() => setOnlyNotWatched(v => !v)}
+          className={`px-4 py-1.5 text-sm rounded-lg border transition-all ${
+            onlyNotWatched
+              ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
+              : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10 hover:text-white'
+          }`}
+        >
+          Not Watched Only
+        </button>
+        {onlyNotWatched && (
+          <span className="text-xs text-gray-500">{visibleShows.length} of {BEST_SHOWS.length}</span>
+        )}
+      </div>
+
+      <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left">
         <thead>
           <tr className="text-gray-400 text-xs uppercase tracking-wider border-b border-white/10">
@@ -58,13 +95,18 @@ export default function BestShowsTable() {
             <th className="px-3 py-2">Show</th>
             <th className="px-3 py-2 text-center">Overall</th>
             {COLUMNS.map(c => (
-              <th key={c.key} className="px-3 py-2 text-center whitespace-nowrap">{c.label}</th>
+              <th key={c.key} className="px-3 py-2 text-center whitespace-nowrap">
+                <div className="flex flex-col items-center gap-1">
+                  <ColumnIcon icon={c.icon} emoji={c.emoji} alt={c.label} />
+                  <span>{c.label}</span>
+                </div>
+              </th>
             ))}
             <th className="px-3 py-2 text-center">My Rating</th>
           </tr>
         </thead>
         <tbody>
-          {BEST_SHOWS.map(show => {
+          {visibleShows.map(show => {
             const myRating = imdbRatings?.[show.imdbId]?.value;
             return (
               <tr key={`${show.rank}-${show.title}`} className="border-b border-white/5 hover:bg-white/5 transition-colors">
@@ -98,6 +140,7 @@ export default function BestShowsTable() {
           })}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
